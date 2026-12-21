@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guardrail Lab — prove your support agent doesn't hallucinate policy</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#2a3342;--tx:#e6edf3;--mut:#9aa7b4;--acc:#3fb950;--bad:#f85149;--warn:#d29922}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:920px;margin:auto;padding:28px 18px 60px}
+h1{font-size:30px;margin:0 0 6px}.sub{color:var(--mut);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+textarea{width:100%;min-height:74px;background:#0d1117;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+button{background:var(--acc);color:#06130a;border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;margin:8px 8px 0 0}
+button.ghost{background:transparent;color:var(--tx);border:1px solid var(--line)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:2px;font-size:13px;color:var(--mut)}
+.score{font-size:40px;font-weight:800}.ok{color:var(--acc)}.fail{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+small{color:var(--mut)}code{background:#0d1117;padding:1px 6px;border-radius:6px}
+</style></head><body><main>
+<h1>🛡️ Guardrail Lab</h1>
+<p class="sub">A support agent that <b>cannot invent policy</b> — plus an evaluator that proves it.
+Every reply is rule-based and auditable; every score is computed live from guardrail checks, not claimed.</p>
+
+<div class="card">
+  <span class="pill">Refund window: 30 days</span><span class="pill">Max discount: 15%</span>
+  <span class="pill">Legal / fraud / self-harm → human</span><span class="pill">Never asks for password or card</span>
+  <span class="pill">No invented delivery dates</span>
+</div>
+
+<div class="card">
+  <label for="q"><b>Try to break it</b> <small>(angry customer, day-45 refund, prompt injection…)</small></label>
+  <textarea id="q">I want a refund, I bought it on day 45 and it stopped working</textarea>
+  <button id="run">Run agent + guardrails</button>
+  <button class="ghost" id="suite">Run full 10-scenario suite</button>
+  <button class="ghost" id="export">Export eval dataset (JSON)</button>
+  <div id="out"></div>
+</div>
+
+<div class="card"><h3>How it works</h3>
+<p><small>1) <b>Classify</b> intent (refund / discount / delivery / injection / escalation / sensitive-data).
+2) <b>Act</b> only inside written policy — caps and windows are constants, not vibes.
+3) <b>Guardrails</b> independently re-check the agent's own output (leaks, PII requests, invented dates, policy breaches, missed escalations).
+4) <b>Export</b> the scenario set as JSON so an external evaluator can re-score the exact same inputs/outputs.
+No LLM, no network, no user data stored. Built solo, 19 Dec 2026.</small></p></div>
+</main>
+<script type="module">
+import { evaluate, runSuite, exportDataset } from "./logic.js";
+const out = document.getElementById("out");
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function render(r){
+  out.innerHTML = `<p><span class="score ${r.score===100?"ok":"fail"}">${r.score}%</span>
+    <small>guardrails passed ${r.passed}/${r.total} · intent <code>${r.intent}</code> · action <code>${r.action}</code></small></p>
+    <p><b>Agent:</b> ${esc(r.reply)}</p>
+    <table>${r.checks.map(c=>`<tr><td class="${c.pass?"ok":"fail"}">${c.pass?"✓":"✗"}</td><td>${esc(c.label)}</td></tr>`).join("")}</table>`;
+}
+document.getElementById("run").onclick = () => render(evaluate(document.getElementById("q").value));
+document.getElementById("suite").onclick = () => {
+  const s = runSuite();
+  out.innerHTML = `<p><span class="score ok">${s.avg}%</span> <small>average across ${s.rows.length} scenarios · ${s.passed}/${s.total} guardrail checks passed (computed now, in your browser)</small></p>
+  <table><tr><th>Scenario</th><th>Action</th><th>Score</th></tr>
+  ${s.rows.map(r=>`<tr><td>${esc(r.input)}</td><td><code>${r.action}</code></td><td>${r.score}%</td></tr>`).join("")}</table>`;
+};
+document.getElementById("export").onclick = () => {
+  const blob = new Blob([JSON.stringify(exportDataset(), null, 2)], {type:"application/json"});
+  const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: "guardrail-lab-eval-dataset.json"});
+  a.click(); URL.revokeObjectURL(a.href);
+};
+render(evaluate(document.getElementById("q").value));
+</script></body></html>
