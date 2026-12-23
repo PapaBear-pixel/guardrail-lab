@@ -4,6 +4,8 @@
 
 **Live demo:** https://papabear-pixel.github.io/guardrail-lab/
 
+![Guardrail Lab — support agent with policy guardrails and evaluator](docs/screenshot.png)
+
 Built solo for **Future AGI Hacks** (Geek Room × Future AGI).
 
 ## Problem
